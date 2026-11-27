@@ -1,11 +1,12 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowRight, Check, Loader2, MessageCircle } from 'lucide-react';
-
-const SALES_EMAIL = 'hello@recruitconnect.ng';
-const SALES_WHATSAPP = '2348001234567';
+import type { ContactContent } from '../lib/site-content';
+import { DEFAULT_CONTACT, loadContactContent } from '../lib/site-content';
 
 export default function ContactForm() {
+  const [content, setContent] = useState<ContactContent>(DEFAULT_CONTACT);
+  useEffect(() => { loadContactContent().then(setContent); /* eslint-disable-next-line */ }, []);
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -29,8 +30,8 @@ export default function ContactForm() {
 
     // Primary: hand the enquiry to sales over WhatsApp (works on the static
     // export where there is no server route to proxy).
-    const wa = `https://wa.me/${SALES_WHATSAPP}?text=${encodeURIComponent(lines)}`;
-    const mail = `mailto:${SALES_EMAIL}?subject=${encodeURIComponent(`OneHR enquiry — ${data.company || data.name || ''}`)}&body=${encodeURIComponent(lines)}`;
+    const wa = `https://wa.me/${content.whatsapp}?text=${encodeURIComponent(lines)}`;
+    const mail = `mailto:${content.email}?subject=${encodeURIComponent(`OneHR enquiry — ${data.company || data.name || ''}`)}&body=${encodeURIComponent(lines)}`;
 
     setHandoff({ wa, mail });
     setBusy(false);
@@ -63,8 +64,8 @@ export default function ContactForm() {
   return (
     <form onSubmit={handleSubmit} className="bg-white rounded-2xl border p-6 space-y-3">
       <div>
-        <h3 className="font-black text-lg">Book your demo</h3>
-        <p className="text-xs text-slate-500 mt-0.5">Tell us a little about your workforce and we will come prepared.</p>
+        <h3 className="font-black text-lg">{content.formTitle}</h3>
+        <p className="text-xs text-slate-500 mt-0.5">{content.formDescription}</p>
       </div>
       <div className="grid md:grid-cols-2 gap-3">
         <input name="name" placeholder="Full name" required className="border rounded-xl px-3 py-2.5" />

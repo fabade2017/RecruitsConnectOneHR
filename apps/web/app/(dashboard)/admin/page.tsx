@@ -2,15 +2,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { GlassCard, Pill } from '../../../components/ui/GlassCard';
-import { Shield, Users, Building2, CreditCard, Plus, Trash2, Edit2, Check, X, Layers, Sparkles, Search, DollarSign, Package, Eye, EyeOff, RefreshCw, Receipt, Bell, Calendar, Clock, Quote } from 'lucide-react';
+import { Shield, Users, Building2, CreditCard, Plus, Trash2, Edit2, Check, X, Layers, Sparkles, Search, DollarSign, Package, Eye, EyeOff, RefreshCw, Receipt, Bell, Calendar, Clock, Quote, MessageCircle } from 'lucide-react';
 import { getApiUrl, getAuthHeaders, parseApiList, isPlatformSuperAdmin, PLATFORM_ORG_ACRONYM } from '../../../lib/api';
 import { parseOrgFeatures } from '../../../lib/features';
 import { DEFAULT_CASE_STUDIES } from '../../../lib/customer-stories';
+import { DEFAULT_CONTACT } from '../../../lib/site-content';
 
 export default function SuperAdminPage() {
   const api = getApiUrl();
   const [platform, setPlatform] = useState<boolean | null>(null);
-  const [active, setActive] = useState<'roles'|'groups'|'plans'|'orgs'|'modules'|'renewals'|'features'|'stories'>('roles');
+  const [active, setActive] = useState<'roles'|'groups'|'plans'|'orgs'|'modules'|'renewals'|'features'|'stories'|'contact'>('roles');
   const [roles, setRoles] = useState<any[]>([]);
   const [perms, setPerms] = useState<any[]>([]);
   const [groupedPerms, setGroupedPerms] = useState<Record<string,any[]>>({});
@@ -35,6 +36,13 @@ export default function SuperAdminPage() {
   const [storiesVisible, setStoriesVisible] = useState(true);
   const [storyForm, setStoryForm] = useState<any>({ slug:'', name:'', role:'', org:'', location:'', sector:'', headline:'', quote:'', metrics:'[]', problem:'', solution:'[]', result:'[]', videoUrl:'', isVisible:true, sortOrder:0 });
   const [editingStory, setEditingStory] = useState<string|null>(null);
+  const [contactForm, setContactForm] = useState<any>(DEFAULT_CONTACT);
+
+  const loadContact = async () => {
+    const res = await fetch(`${api}/site-content/contact`, { headers: auth() });
+    if (!res.ok) throw new Error(`Failed to load contact section (${res.status})`);
+    setContactForm(await res.json());
+  };
 
   const loadStories = async () => {
     const res = await fetch(`${api}/customer-stories`, { headers: auth() });
@@ -98,6 +106,7 @@ export default function SuperAdminPage() {
       const logArr = logs ? (Array.isArray(logs)?logs:parseApiList(logs)) : [];
       setActivityLog(logArr.slice(0,8));
       try { await loadStories(); } catch {}
+      try { await loadContact(); } catch {}
     } catch (e:any) {
       setPermsError(e.message || 'Failed to load admin data');
     }
@@ -150,6 +159,16 @@ export default function SuperAdminPage() {
     setPlatform(ok);
     if (ok) { load(); loadPermissionsGrouped(); }
   }, []);
+
+  const saveContact = async () => {
+    const body = { ...contactForm, badges: Array.isArray(contactForm.badges) ? contactForm.badges : String(contactForm.badges || '').split('\n') };
+    const res = await fetch(`${api}/site-content/contact`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json', ...auth() }, body: JSON.stringify(body),
+    });
+    if (!res.ok) { alert('Save failed: ' + (await res.text()).slice(0, 200)); return; }
+    setContactForm(await res.json());
+    alert('Saved — reload the landing page to see the changes.');
+  };
 
   const setSectionVisibility = async (visible: boolean) => {
     const res = await fetch(`${api}/customer-stories/settings/visibility`, {
@@ -347,6 +366,7 @@ export default function SuperAdminPage() {
           ['features','Features',Sparkles],
           ['orgs','Organizations',Users],
           ['stories','Customer Stories',Quote],
+          ['contact','Talk to us',MessageCircle],
         ].map(([k,label,Icon]: any) => (
           <button key={k} onClick={()=>setActive(k as any)} className={`px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2 ${active===k ? 'bg-slate-900 text-white' : 'glass'}`}>
             <Icon size={16}/>{label} {k==='orgs' && `(${orgs.length})`} {k==='modules' && `(${catalog.length})`} {k==='renewals' && `(${renewals.filter((r:any)=>r.status==='pending').length})`}
@@ -853,6 +873,51 @@ export default function SuperAdminPage() {
               <div className="p-3 bg-slate-50/50 text-xs text-slate-500">API: <code>GET /v1/customer-stories</code> • <code>POST/PATCH/DELETE /v1/customer-stories</code> • <code>PATCH /v1/customer-stories/settings/visibility</code></div>
             </GlassCard>
           </div>
+        </div>
+      )}
+
+      {active==='contact' && (
+        <div className="space-y-4">
+          <GlassCard>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold flex items-center gap-2"><MessageCircle size={16}/> Talk to us — landing page contact section</h3>
+                <p className="text-xs text-slate-500 mt-1">Changes feed the landing page and the demo enquiry form on the next page load. API: <code>GET /v1/site-content/contact</code>, <code>PATCH /v1/site-content/contact</code>.</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button onClick={()=>setContactForm({...contactForm, visible: contactForm.visible === false})} className={`rounded-xl px-4 py-2 text-sm font-semibold ${contactForm.visible === false ? 'bg-slate-900 text-white' : 'bg-emerald-600 text-white'}`}>
+                  {contactForm.visible === false ? 'Show section' : 'Hide section'}
+                </button>
+                <button onClick={loadContact} className="glass rounded-xl px-3 py-2 text-sm">Refresh</button>
+              </div>
+            </div>
+          </GlassCard>
+          <GlassCard>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                {[
+                  ['headline','Headline'], ['description','Description'], ['email','Sales email'], ['phone','Phone'],
+                  ['address','Address'], ['whatsapp','WhatsApp number (digits only)'], ['formTitle','Form title'], ['formDescription','Form description'],
+                ].map(([key,label]) => (
+                  <label key={key} className="block text-xs space-y-1">
+                    <span className="text-slate-500">{label}</span>
+                    <input value={contactForm[key] || ''} onChange={e=>setContactForm({...contactForm, [key]:e.target.value})} className="w-full border rounded-lg px-2.5 py-1.5 text-sm" />
+                  </label>
+                ))}
+              </div>
+              <div className="space-y-2">
+                <label className="block text-xs space-y-1">
+                  <span className="text-slate-500">Trust badges (one per line)</span>
+                  <textarea rows={12} value={Array.isArray(contactForm.badges) ? contactForm.badges.join('\n') : contactForm.badges || ''} onChange={e=>setContactForm({...contactForm, badges:e.target.value.split('\n')})} className="w-full border rounded-lg px-2.5 py-1.5 text-sm" />
+                </label>
+                <div className="text-xs text-slate-500 bg-slate-50 rounded-xl p-3">
+                  Preview: <b>{contactForm.headline}</b> — {contactForm.email} / {contactForm.phone}<br/>
+                  WhatsApp link: <code>https://wa.me/{contactForm.whatsapp}</code>
+                </div>
+              </div>
+            </div>
+            <button onClick={saveContact} className="mt-4 w-full bg-slate-900 text-white rounded-xl py-2.5 text-sm font-semibold">Save Talk to us section</button>
+          </GlassCard>
         </div>
       )}
     </div>

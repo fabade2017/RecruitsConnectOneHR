@@ -30,6 +30,7 @@ import { IntegrationsModule } from './modules/integrations/integrations.module';
 import { AuditModule } from './modules/audit/audit.module';
 import { ChatModule } from './modules/chat/chat.module';
 import { CustomerStoriesModule } from './modules/customer-stories/customer-stories.module';
+import { SiteContentModule } from './modules/site-content/site-content.module';
 import { JwtAuthGuard } from './common/guards/jwt-auth.guard';
 import { RbacGuard } from './common/guards/rbac.guard';
 import { ModuleGuard } from './common/guards/module.guard';
@@ -68,6 +69,7 @@ import { TenantInterceptor } from './common/interceptors/tenant.interceptor';
     AuditModule,
     ChatModule,
     CustomerStoriesModule,
+    SiteContentModule,
   ],
   providers: [
     { provide: APP_GUARD, useClass: JwtAuthGuard },

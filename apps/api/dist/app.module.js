@@ -39,6 +39,7 @@ const integrations_module_1 = require("./modules/integrations/integrations.modul
 const audit_module_1 = require("./modules/audit/audit.module");
 const chat_module_1 = require("./modules/chat/chat.module");
 const customer_stories_module_1 = require("./modules/customer-stories/customer-stories.module");
+const site_content_module_1 = require("./modules/site-content/site-content.module");
 const jwt_auth_guard_1 = require("./common/guards/jwt-auth.guard");
 const rbac_guard_1 = require("./common/guards/rbac.guard");
 const module_guard_1 = require("./common/guards/module.guard");
@@ -80,6 +81,7 @@ exports.AppModule = AppModule = __decorate([
             audit_module_1.AuditModule,
             chat_module_1.ChatModule,
             customer_stories_module_1.CustomerStoriesModule,
+            site_content_module_1.SiteContentModule,
         ],
         providers: [
             { provide: core_1.APP_GUARD, useClass: jwt_auth_guard_1.JwtAuthGuard },

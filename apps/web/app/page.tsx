@@ -1,6 +1,6 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import ContactForm from '../components/ContactForm';
 import CsWidget from '../components/CsWidget';
 import SiteHeader from '../components/marketing/SiteHeader';
@@ -14,6 +14,8 @@ import CaseStudies from '../components/marketing/CaseStudies';
 import FaqAccordion from '../components/marketing/FaqAccordion';
 import FeatureAccordion, { FeatureItem, FEATURE_ICONS } from '../components/marketing/FeatureAccordion';
 import { industries } from '../lib/industries';
+import type { ContactContent } from '../lib/site-content';
+import { DEFAULT_CONTACT, loadContactContent } from '../lib/site-content';
 import {
   ArrowRight, Building2, Check, GraduationCap, HeartHandshake, Layers,
   Briefcase, ShieldCheck, Star, Zap, Fingerprint, MapPin, Phone, Mail, Play,
@@ -76,6 +78,8 @@ const faqs = [
 ];
 
 export default function LandingPage() {
+  const [contact, setContact] = useState<ContactContent>(DEFAULT_CONTACT);
+  useEffect(() => { loadContactContent().then(setContact); /* eslint-disable-next-line */ }, []);
   const [openIndustry, setOpenIndustry] = useState<string | null>(null);
 
   return (
@@ -310,36 +314,34 @@ export default function LandingPage() {
       </section>
 
       {/* CONTACT */}
-      <section id="contact" className="max-w-7xl mx-auto px-6 lg:px-8 py-14">
+      {contact.visible !== false && <section id="contact" className="max-w-7xl mx-auto px-6 lg:px-8 py-14">
         <div className="grid lg:grid-cols-2 gap-8">
           <div>
-            <h2 className="text-3xl font-black">Talk to us</h2>
-            <p className="text-slate-600 mt-1">Book a 15-minute demo, or ask about migrating from your current payroll system.</p>
+            <h2 className="text-3xl font-black">{contact.headline}</h2>
+            <p className="text-slate-600 mt-1">{contact.description}</p>
             <div className="mt-6 space-y-3 text-sm">
-              <div className="flex items-center gap-3"><Mail size={16} className="text-slate-900" /> hello@recruitconnect.ng</div>
-              <div className="flex items-center gap-3"><Phone size={16} className="text-slate-900" /> +234 800 123 4567 (Lagos)</div>
-              <div className="flex items-center gap-3"><MapPin size={16} className="text-slate-900" /> Victoria Island, Lagos • Remote worldwide</div>
+              <div className="flex items-center gap-3"><Mail size={16} className="text-slate-900 shrink-0" /> {contact.email}</div>
+              <div className="flex items-center gap-3"><Phone size={16} className="text-slate-900 shrink-0" /> {contact.phone}</div>
+              <div className="flex items-center gap-3"><MapPin size={16} className="text-slate-900 shrink-0" /> {contact.address}</div>
             </div>
             <div className="mt-6 flex gap-3">
-              <a href="https://wa.me/2348001234567" className="bg-emerald-500 text-white rounded-full px-5 py-2.5 text-sm font-semibold">WhatsApp us</a>
-              <a href="mailto:hello@recruitconnect.ng" className="glass rounded-full px-5 py-2.5 text-sm font-semibold">Email sales</a>
+              <a href={`https://wa.me/${contact.whatsapp}`} className="bg-emerald-500 text-white rounded-full px-5 py-2.5 text-sm font-semibold">WhatsApp us</a>
+              <a href={`mailto:${contact.email}`} className="glass rounded-full px-5 py-2.5 text-sm font-semibold">Email sales</a>
             </div>
             <div className="mt-8 grid grid-cols-2 sm:grid-cols-4 gap-3">
-              {[
-                { icon: CreditCard, t: '₦0 setup fee' },
-                { icon: Database, t: '48-hour migration' },
-                { icon: Laptop, t: 'Works on any device' },
-                { icon: PlayCircle, t: 'Guided onboarding' },
-              ].map(x => (
-                <div key={x.t} className="bg-white border rounded-xl p-3 text-center text-[11px] font-semibold text-slate-700">
-                  <x.icon size={16} className="mx-auto mb-1.5 text-slate-900" /> {x.t}
-                </div>
-              ))}
+              {(contact.badges || []).map((badge: string, i: number) => {
+                const Icon = [CreditCard, Database, Laptop, PlayCircle][i % 4];
+                return (
+                  <div key={`${badge}-${i}`} className="bg-white border rounded-xl p-3 text-center text-[11px] font-semibold text-slate-700">
+                    <Icon size={16} className="mx-auto mb-1.5 text-slate-900" /> {badge}
+                  </div>
+                );
+              })}
             </div>
           </div>
           <ContactForm />
         </div>
-      </section>
+      </section>}
 
       <SiteFooter />
       <CsWidget />
