@@ -346,6 +346,7 @@ export default function SuperAdminPage() {
           ['groups','Company Groups',Building2],
           ['features','Features',Sparkles],
           ['orgs','Organizations',Users],
+          ['stories','Customer Stories',Quote],
         ].map(([k,label,Icon]: any) => (
           <button key={k} onClick={()=>setActive(k as any)} className={`px-4 py-2 rounded-xl text-sm font-medium flex items-center gap-2 ${active===k ? 'bg-slate-900 text-white' : 'glass'}`}>
             <Icon size={16}/>{label} {k==='orgs' && `(${orgs.length})`} {k==='modules' && `(${catalog.length})`} {k==='renewals' && `(${renewals.filter((r:any)=>r.status==='pending').length})`}
