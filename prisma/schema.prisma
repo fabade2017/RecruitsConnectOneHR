@@ -869,45 +869,45 @@ model Course {
 }
 
 model LearningMaterial {
-  id           String   @id @default(uuid())
-  courseId     String   @map("course_id")
-  filename     String
-  originalName String   @map("original_name")
-  mimeType     String   @map("mime_type")
-  size         Int
-  url          String
-  extractedText String? @map("extracted_text") @db.Text
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  id            String   @id @default(uuid())
+  courseId      String   @map("course_id")
+  filename      String
+  originalName  String   @map("original_name")
+  mimeType      String   @map("mime_type")
+  size          Int
+  url           String
+  extractedText String?  @map("extracted_text") @db.Text
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+  course        Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
 
   @@index([courseId])
   @@map("learning_materials")
 }
 
 model LearningQuiz {
-  id          String             @id @default(uuid())
-  courseId    String             @unique @map("course_id")
-  title       String?
-  passingScore Int               @default(80) @map("passing_score")
-  createdAt   DateTime           @default(now()) @map("created_at")
-  updatedAt   DateTime           @updatedAt @map("updated_at")
-  course      Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  questions   LearningQuestion[]
-  attempts    LearningAttempt[]
+  id           String             @id @default(uuid())
+  courseId     String             @unique @map("course_id")
+  title        String?
+  passingScore Int                @default(80) @map("passing_score")
+  createdAt    DateTime           @default(now()) @map("created_at")
+  updatedAt    DateTime           @updatedAt @map("updated_at")
+  course       Course             @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  questions    LearningQuestion[]
+  attempts     LearningAttempt[]
 
   @@map("learning_quizzes")
 }
 
 model LearningQuestion {
-  id        String      @id @default(uuid())
-  quizId    String      @map("quiz_id")
-  question  String      @db.Text
-  options   String      @db.Text // JSON array of options
-  answer    String      @db.Text // correct answer
-  order     Int         @default(0)
-  createdAt DateTime    @default(now()) @map("created_at")
-  updatedAt DateTime    @updatedAt @map("updated_at")
+  id        String       @id @default(uuid())
+  quizId    String       @map("quiz_id")
+  question  String       @db.Text
+  options   String       @db.Text // JSON array of options
+  answer    String       @db.Text // correct answer
+  order     Int          @default(0)
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
   quiz      LearningQuiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
 
   @@index([quizId, order])
@@ -915,16 +915,16 @@ model LearningQuestion {
 }
 
 model LearningEnrollment {
-  id          String           @id @default(uuid())
-  employeeId  String           @map("employee_id")
-  courseId    String           @map("course_id")
-  progress    Int              @default(0)
-  status      String           @default("ENROLLED")
-  completedAt DateTime?        @map("completed_at")
-  createdAt   DateTime         @default(now()) @map("created_at")
-  updatedAt   DateTime         @updatedAt @map("updated_at")
-  course      Course           @relation(fields: [courseId], references: [id], onDelete: Cascade)
-  employee    Employee         @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  id          String            @id @default(uuid())
+  employeeId  String            @map("employee_id")
+  courseId    String            @map("course_id")
+  progress    Int               @default(0)
+  status      String            @default("ENROLLED")
+  completedAt DateTime?         @map("completed_at")
+  createdAt   DateTime          @default(now()) @map("created_at")
+  updatedAt   DateTime          @updatedAt @map("updated_at")
+  course      Course            @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  employee    Employee          @relation(fields: [employeeId], references: [id], onDelete: Cascade)
   attempts    LearningAttempt[]
 
   @@unique([employeeId, courseId])
@@ -1309,4 +1309,35 @@ model StaffInvite {
   @@index([organizationId, status])
   @@index([email])
   @@map("staff_invites")
+}
+
+model CustomerStory {
+  id        String   @id @default(uuid())
+  slug      String   @unique
+  name      String
+  role      String
+  org       String
+  location  String   @default("")
+  sector    String   @default("")
+  headline  String
+  quote     String   @db.Text
+  metrics   String   @default("[]") @db.Text
+  problem   String   @default("") @db.Text
+  solution  String   @default("[]") @db.Text
+  result    String   @default("[]") @db.Text
+  videoUrl  String?  @map("video_url")
+  isVisible Boolean  @default(true) @map("is_visible")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("customer_stories")
+}
+
+model SiteSetting {
+  key       String   @id
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("site_settings")
 }

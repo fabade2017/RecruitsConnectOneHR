@@ -2,14 +2,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { GlassCard, Pill } from '../../../components/ui/GlassCard';
-import { Shield, Users, Building2, CreditCard, Plus, Trash2, Edit2, Check, X, Layers, Sparkles, Search, DollarSign, Package, Eye, EyeOff, RefreshCw, Receipt, Bell, Calendar, Clock } from 'lucide-react';
+import { Shield, Users, Building2, CreditCard, Plus, Trash2, Edit2, Check, X, Layers, Sparkles, Search, DollarSign, Package, Eye, EyeOff, RefreshCw, Receipt, Bell, Calendar, Clock, Quote } from 'lucide-react';
 import { getApiUrl, getAuthHeaders, parseApiList, isPlatformSuperAdmin, PLATFORM_ORG_ACRONYM } from '../../../lib/api';
 import { parseOrgFeatures } from '../../../lib/features';
+import { DEFAULT_CASE_STUDIES } from '../../../lib/customer-stories';
 
 export default function SuperAdminPage() {
   const api = getApiUrl();
   const [platform, setPlatform] = useState<boolean | null>(null);
-  const [active, setActive] = useState<'roles'|'groups'|'plans'|'orgs'|'modules'|'renewals'|'features'>('roles');
+  const [active, setActive] = useState<'roles'|'groups'|'plans'|'orgs'|'modules'|'renewals'|'features'|'stories'>('roles');
   const [roles, setRoles] = useState<any[]>([]);
   const [perms, setPerms] = useState<any[]>([]);
   const [groupedPerms, setGroupedPerms] = useState<Record<string,any[]>>({});
@@ -30,6 +31,18 @@ export default function SuperAdminPage() {
   const [editingPrices, setEditingPrices] = useState<Record<string, Record<string, number>>>({}); // planId -> moduleKey -> price
   const [assigningPlan, setAssigningPlan] = useState<string|null>(null);
   const [renewals, setRenewals] = useState<any[]>([]);
+  const [stories, setStories] = useState<any[]>([]);
+  const [storiesVisible, setStoriesVisible] = useState(true);
+  const [storyForm, setStoryForm] = useState<any>({ slug:'', name:'', role:'', org:'', location:'', sector:'', headline:'', quote:'', metrics:'[]', problem:'', solution:'[]', result:'[]', videoUrl:'', isVisible:true, sortOrder:0 });
+  const [editingStory, setEditingStory] = useState<string|null>(null);
+
+  const loadStories = async () => {
+    const res = await fetch(`${api}/customer-stories`, { headers: auth() });
+    if (!res.ok) throw new Error(`Failed to load customer stories (${res.status})`);
+    const data = await res.json();
+    setStories(Array.isArray(data?.stories) ? data.stories : []);
+    setStoriesVisible(data?.visible !== false);
+  };
 
   const auth = () => getAuthHeaders() as any;
 
@@ -84,6 +97,7 @@ export default function SuperAdminPage() {
       const logs = await fetch(`${api}/audit-logs?limit=8`, { headers: h }).then(r=> r.ok ? r.json() : null).catch(()=>null);
       const logArr = logs ? (Array.isArray(logs)?logs:parseApiList(logs)) : [];
       setActivityLog(logArr.slice(0,8));
+      try { await loadStories(); } catch {}
     } catch (e:any) {
       setPermsError(e.message || 'Failed to load admin data');
     }
@@ -136,6 +150,79 @@ export default function SuperAdminPage() {
     setPlatform(ok);
     if (ok) { load(); loadPermissionsGrouped(); }
   }, []);
+
+  const setSectionVisibility = async (visible: boolean) => {
+    const res = await fetch(`${api}/customer-stories/settings/visibility`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json', ...auth() }, body: JSON.stringify({ visible }),
+    });
+    if (!res.ok) return alert('Failed to update visibility');
+    setStoriesVisible(visible);
+  };
+
+  const toggleStory = async (story: any) => {
+    const res = await fetch(`${api}/customer-stories/${story.id}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json', ...auth() }, body: JSON.stringify({ isVisible: !story.isVisible }),
+    });
+    if (!res.ok) return alert('Failed to toggle story');
+    loadStories();
+  };
+
+  const removeStory = async (story: any) => {
+    if (!confirm(`Delete story for ${story.org}?`)) return;
+    const res = await fetch(`${api}/customer-stories/${story.id}`, { method: 'DELETE', headers: auth() });
+    if (!res.ok) return alert('Failed to delete story');
+    loadStories();
+  };
+
+  const editStory = (story: any) => {
+    setEditingStory(story.id);
+    setStoryForm({
+      slug: story.slug || '', name: story.name || '', role: story.role || '', org: story.org || '',
+      location: story.location || '', sector: story.sector || '', headline: story.headline || '', quote: story.quote || '',
+      metrics: JSON.stringify(story.metrics || [], null, 2), problem: story.problem || '',
+      solution: JSON.stringify(story.solution || [], null, 2), result: JSON.stringify(story.result || [], null, 2),
+      videoUrl: story.videoUrl || '', isVisible: story.isVisible !== false, sortOrder: story.sortOrder || 0,
+    });
+  };
+
+  const resetStoryForm = () => {
+    setEditingStory(null);
+    setStoryForm({ slug:'', name:'', role:'', org:'', location:'', sector:'', headline:'', quote:'', metrics:'[]', problem:'', solution:'[]', result:'[]', videoUrl:'', isVisible:true, sortOrder:0 });
+  };
+
+  const parseJsonField = (value: string, label: string) => {
+    try { const parsed = JSON.parse(value || '[]'); if (!Array.isArray(parsed)) throw new Error(); return parsed; }
+    catch { throw new Error(`${label} must be a JSON array`); }
+  };
+
+  const saveStory = async () => {
+    try {
+      const body = {
+        ...storyForm,
+        metrics: parseJsonField(storyForm.metrics, 'Metrics'),
+        solution: parseJsonField(storyForm.solution, 'Solution'),
+        result: parseJsonField(storyForm.result, 'Result'),
+        sortOrder: Number(storyForm.sortOrder) || 0,
+      };
+      const res = await fetch(editingStory ? `${api}/customer-stories/${editingStory}` : `${api}/customer-stories`, {
+        method: editingStory ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json', ...auth() },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) { alert('Save failed: ' + (await res.text()).slice(0, 200)); return; }
+      resetStoryForm();
+      loadStories();
+    } catch (e: any) { alert(e.message); }
+  };
+
+  const seedDefaultStories = async () => {
+    for (const story of DEFAULT_CASE_STUDIES) {
+      await fetch(`${api}/customer-stories`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...auth() }, body: JSON.stringify(story),
+      }).catch(() => {});
+    }
+    loadStories();
+  };
 
   const createRole = async () => {
     await fetch(`${api}/admin/roles`, { method:'POST', headers:{'Content-Type':'application/json', ...auth()}, body: JSON.stringify(newRole) });
@@ -687,6 +774,84 @@ export default function SuperAdminPage() {
               </table>
             </div>
           </GlassCard>
+        </div>
+      )}
+
+      {active==='stories' && (
+        <div className="space-y-4">
+          <GlassCard>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <h3 className="font-bold flex items-center gap-2"><Quote size={16}/> Customer stories on the landing page</h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Master switch: <code>GET /v1/customer-stories/public</code> returns no stories when hidden. Change takes effect on the next page load.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button onClick={()=>setSectionVisibility(!storiesVisible)} className={`rounded-xl px-4 py-2 text-sm font-semibold flex items-center gap-2 ${storiesVisible ? 'bg-emerald-600 text-white' : 'bg-slate-900 text-white'}`}>
+                  {storiesVisible ? <Eye size={16}/> : <EyeOff size={16}/>} {storiesVisible ? 'Section visible' : 'Section hidden'}
+                </button>
+                <button onClick={seedDefaultStories} className="glass rounded-xl px-3 py-2 text-sm">Load 3 default stories</button>
+                <button onClick={loadStories} className="glass rounded-xl px-3 py-2 text-sm">Refresh</button>
+              </div>
+            </div>
+          </GlassCard>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <GlassCard>
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold flex items-center gap-2">{editingStory ? <Edit2 size={16}/> : <Plus size={16}/>} {editingStory ? 'Edit story' : 'Add story'}</h3>
+                {editingStory && <button onClick={resetStoryForm} className="text-xs underline">Cancel edit</button>}
+              </div>
+              <div className="mt-3 space-y-2">
+                {[
+                  ['slug','Slug (auto if blank)'], ['name','Person name'], ['role','Job title'], ['org','Organisation'],
+                  ['location','Location'], ['sector','Sector'], ['headline','Headline'],
+                ].map(([key,label]) => (
+                  <label key={key} className="block text-xs space-y-1">
+                    <span className="text-slate-500">{label}</span>
+                    <input value={storyForm[key] || ''} onChange={e=>setStoryForm({...storyForm, [key]:e.target.value})} className="w-full border rounded-lg px-2.5 py-1.5 text-sm" />
+                  </label>
+                ))}
+                <label className="block text-xs space-y-1"><span className="text-slate-500">Quote</span><textarea rows={3} value={storyForm.quote || ''} onChange={e=>setStoryForm({...storyForm, quote:e.target.value})} className="w-full border rounded-lg px-2.5 py-1.5 text-sm" /></label>
+                <label className="block text-xs space-y-1"><span className="text-slate-500">Metrics (JSON array of {'{ k, v }'})</span><textarea rows={3} value={storyForm.metrics || '[]'} onChange={e=>setStoryForm({...storyForm, metrics:e.target.value})} className="w-full border rounded-lg px-2.5 py-1.5 text-xs font-mono" /></label>
+                <label className="block text-xs space-y-1"><span className="text-slate-500">Problem</span><textarea rows={3} value={storyForm.problem || ''} onChange={e=>setStoryForm({...storyForm, problem:e.target.value})} className="w-full border rounded-lg px-2.5 py-1.5 text-sm" /></label>
+                <label className="block text-xs space-y-1"><span className="text-slate-500">Solution (JSON array of strings)</span><textarea rows={3} value={storyForm.solution || '[]'} onChange={e=>setStoryForm({...storyForm, solution:e.target.value})} className="w-full border rounded-lg px-2.5 py-1.5 text-xs font-mono" /></label>
+                <label className="block text-xs space-y-1"><span className="text-slate-500">Result (JSON array of strings)</span><textarea rows={3} value={storyForm.result || '[]'} onChange={e=>setStoryForm({...storyForm, result:e.target.value})} className="w-full border rounded-lg px-2.5 py-1.5 text-xs font-mono" /></label>
+                <label className="block text-xs space-y-1"><span className="text-slate-500">Video URL (optional)</span><input value={storyForm.videoUrl || ''} onChange={e=>setStoryForm({...storyForm, videoUrl:e.target.value})} className="w-full border rounded-lg px-2.5 py-1.5 text-sm" /></label>
+                <div className="grid grid-cols-2 gap-2">
+                  <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={!!storyForm.isVisible} onChange={e=>setStoryForm({...storyForm, isVisible:e.target.checked})}/> Story visible</label>
+                  <label className="text-xs space-y-1"><span className="text-slate-500">Order</span><input type="number" value={storyForm.sortOrder || 0} onChange={e=>setStoryForm({...storyForm, sortOrder:e.target.value})} className="w-full border rounded-lg px-2.5 py-1.5 text-sm" /></label>
+                </div>
+                <button onClick={saveStory} className="w-full bg-slate-900 text-white rounded-xl py-2.5 text-sm font-semibold">{editingStory ? 'Save changes' : 'Add story'}</button>
+              </div>
+            </GlassCard>
+
+            <GlassCard className="lg:col-span-2 p-0 overflow-hidden">
+              <div className="p-4 flex items-center justify-between"><h3 className="font-semibold flex items-center gap-2"><Quote size={16}/> Stories ({stories.length})</h3><Pill tone="blue">{stories.filter((s:any)=>s.isVisible).length} visible</Pill></div>
+              <div className="overflow-auto max-h-[640px]">
+                <table className="w-full text-sm">
+                  <thead className="bg-slate-50 text-xs"><tr><th className="text-left p-2">Organisation / Person</th><th className="p-2">Headline</th><th className="p-2">Order</th><th className="p-2">Visible</th><th className="text-right p-2">Actions</th></tr></thead>
+                  <tbody className="divide-y">
+                    {stories.map((story:any) => (
+                      <tr key={story.id} className="hover:bg-slate-50/50">
+                        <td className="p-2"><div className="font-medium">{story.org}</div><div className="text-xs text-slate-500">{story.name} · {story.role}</div></td>
+                        <td className="p-2 text-xs">{story.headline}</td>
+                        <td className="p-2 text-center text-xs">{story.sortOrder}</td>
+                        <td className="p-2 text-center"><button onClick={()=>toggleStory(story)} title="Toggle visibility">{story.isVisible ? <Eye size={16} className="text-emerald-600 inline"/> : <EyeOff size={16} className="text-slate-400 inline"/>}</button></td>
+                        <td className="p-2 text-right space-x-1">
+                          <button onClick={()=>editStory(story)} className="text-xs bg-white border rounded-full px-2 py-1 inline-flex items-center gap-1"><Edit2 size={11}/> Edit</button>
+                          <button onClick={()=>removeStory(story)} className="text-xs bg-red-50 text-red-700 border border-red-200 rounded-full px-2 py-1 inline-flex items-center gap-1"><Trash2 size={11}/> Delete</button>
+                        </td>
+                      </tr>
+                    ))}
+                    {stories.length===0 && <tr><td colSpan={5} className="p-8 text-center text-slate-500">No stories yet — add one or load the 3 defaults</td></tr>}
+                  </tbody>
+                </table>
+              </div>
+              <div className="p-3 bg-slate-50/50 text-xs text-slate-500">API: <code>GET /v1/customer-stories</code> • <code>POST/PATCH/DELETE /v1/customer-stories</code> • <code>PATCH /v1/customer-stories/settings/visibility</code></div>
+            </GlassCard>
+          </div>
         </div>
       )}
     </div>
